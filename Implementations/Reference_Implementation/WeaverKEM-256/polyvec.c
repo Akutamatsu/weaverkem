@@ -25,7 +25,7 @@ void polyvec_compress_pk(uint8_t r[WEAVER_PK_POLYVECBYTES], const polyvec *a)
       for(k=0;k<8;k++) {
         u = a->vec[i].coeffs[8*j+k];
         u += ((int16_t)u >> 15) & WEAVER_Q;
-        t[k] = ((((uint32_t)u << 11) + WEAVER_Q/2)/WEAVER_Q) & 0x7ff;
+        t[k] = (weaver_div_q(((uint32_t)u << 11) + WEAVER_Q / 2)) & 0x7ff;
       }
 
       r[ 0] = (t[0] >>  0);
@@ -49,7 +49,7 @@ void polyvec_compress_pk(uint8_t r[WEAVER_PK_POLYVECBYTES], const polyvec *a)
       for(k=0;k<4;k++){
         u = a->vec[i].coeffs[4*j+k];
         u += ((int16_t)u >> 15) & WEAVER_Q;
-        t[k] = ((((uint32_t)u << 10) + WEAVER_Q/2)/ WEAVER_Q) & 0x3ff;
+        t[k] = (weaver_div_q(((uint32_t)u << 10) + WEAVER_Q / 2)) & 0x3ff;
       }
 
       r[0] = (t[0] >> 0);
@@ -67,7 +67,7 @@ void polyvec_compress_pk(uint8_t r[WEAVER_PK_POLYVECBYTES], const polyvec *a)
       for(k=0;k<8;k++) {
         u = a->vec[i].coeffs[8*j+k];
         u += ((int16_t)u >> 15) & WEAVER_Q;
-        t[k] = ((((uint32_t)u << 9) + WEAVER_Q/2)/WEAVER_Q) & 0x1ff;
+        t[k] = (weaver_div_q(((uint32_t)u << 9) + WEAVER_Q / 2)) & 0x1ff;
       }
 
       r[0] = (t[0] >> 0);
@@ -87,7 +87,7 @@ void polyvec_compress_pk(uint8_t r[WEAVER_PK_POLYVECBYTES], const polyvec *a)
     for(j=0;j<WEAVER_N;j++) {
       u = a->vec[i].coeffs[j];
       u += ((int16_t)u >> 15) & WEAVER_Q;
-      *r++ = ((((uint32_t)u << 8) + WEAVER_Q/2) / WEAVER_Q) & 0xff;
+      *r++ = (weaver_div_q(((uint32_t)u << 8) + WEAVER_Q / 2)) & 0xff;
     }
   }
 #else
@@ -267,7 +267,7 @@ void polyvec_compress(uint8_t r[WEAVER_POLYVECCOMPRESSEDBYTES], const polyvec *a
       for(k=0;k<8;k++) {
         u = a->vec[i].coeffs[8*j+k];
         u += ((int16_t)u >> 15) & WEAVER_Q;
-        t[k] = ((((uint32_t)u << 11) + WEAVER_Q/2)/WEAVER_Q) & 0x7ff;
+        t[k] = (weaver_div_q(((uint32_t)u << 11) + WEAVER_Q / 2)) & 0x7ff;
       }
 
       r[ 0] = (t[0] >>  0);
@@ -291,7 +291,7 @@ void polyvec_compress(uint8_t r[WEAVER_POLYVECCOMPRESSEDBYTES], const polyvec *a
       for(k=0;k<4;k++) {
         u = a->vec[i].coeffs[4*j+k];
         u += ((int16_t)u >> 15) & WEAVER_Q;
-        t[k] = ((((uint32_t)u << 10) + WEAVER_Q/2)/ WEAVER_Q) & 0x3ff;
+        t[k] = (weaver_div_q(((uint32_t)u << 10) + WEAVER_Q / 2)) & 0x3ff;
       }
 
       r[0] = (t[0] >> 0);
@@ -309,7 +309,7 @@ void polyvec_compress(uint8_t r[WEAVER_POLYVECCOMPRESSEDBYTES], const polyvec *a
       for(k=0;k<8;k++) {
         u = a->vec[i].coeffs[8*j+k];
         u += ((int16_t)u >> 15) & WEAVER_Q;
-        t[k] = ((((uint32_t)u << 9) + WEAVER_Q/2) /WEAVER_Q) & 0x1ff;
+        t[k] = (weaver_div_q(((uint32_t)u << 9) + WEAVER_Q / 2)) & 0x1ff;
       }
 
       r[0] = (t[0] >> 0);
@@ -329,7 +329,7 @@ void polyvec_compress(uint8_t r[WEAVER_POLYVECCOMPRESSEDBYTES], const polyvec *a
     for(j=0;j<WEAVER_N;j++) {
       u = a->vec[i].coeffs[j];
       u += ((int16_t)u >> 15) & WEAVER_Q;
-      *r++ = ((((uint32_t)u << 8) + WEAVER_Q/2) / WEAVER_Q) & 0xff;
+      *r++ = (weaver_div_q(((uint32_t)u << 8) + WEAVER_Q / 2)) & 0xff;
     }
   }
 #else

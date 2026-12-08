@@ -267,7 +267,7 @@ void gen_matrix(polyvec *a, const uint8_t seed[WEAVER_SYMBYTES], int transposed)
 *              - uint8_t *sk: pointer to output private key
                               (of length WEAVER_INDCPA_SECRETKEYBYTES bytes)
 **************************************************/
-void indcpa_keypair_derand(uint8_t pk[WEAVER_INDCPA_PUBLICKEYBYTES],
+int indcpa_keypair_derand(uint8_t pk[WEAVER_INDCPA_PUBLICKEYBYTES],
                            uint8_t sk[WEAVER_INDCPA_SECRETKEYBYTES],
                            const uint8_t coins[WEAVER_SYMBYTES])
 {
@@ -278,12 +278,21 @@ void indcpa_keypair_derand(uint8_t pk[WEAVER_INDCPA_PUBLICKEYBYTES],
   uint8_t nonce = 0;
   polyvec a[WEAVER_K] = {0}, pkpv = {0}, skpv = {0};
 
-  expand_keypair_seeds(buf, coins, WEAVER_SYMBYTES);
+  if (expand_keypair_seeds(buf, coins, WEAVER_SYMBYTES)) {
+    memset(pk, 0, WEAVER_INDCPA_PUBLICKEYBYTES);
+    memset(sk, 0, WEAVER_INDCPA_SECRETKEYBYTES);
+    return -1;
+  }
 
   gen_a(a, publicseed);
 
-  for(i=0;i<WEAVER_K;i++)
-    poly_getnoise_eta1(&skpv.vec[i], noiseseed, nonce++);
+  for(i=0;i<WEAVER_K;i++) {
+    if (poly_getnoise_eta1(&skpv.vec[i], noiseseed, nonce++)) {
+      memset(pk, 0, WEAVER_INDCPA_PUBLICKEYBYTES);
+      memset(sk, 0, WEAVER_INDCPA_SECRETKEYBYTES);
+      return -1;
+    }
+  }
 
   polyvec_ntt(&skpv);
   
@@ -308,6 +317,7 @@ void indcpa_keypair_derand(uint8_t pk[WEAVER_INDCPA_PUBLICKEYBYTES],
 #endif
   pack_sk(sk, &skpv);
   pack_pk(pk, &pkpv, publicseed);
+  return 0;
 }
 
 /*************************************************
@@ -327,7 +337,7 @@ void indcpa_keypair_derand(uint8_t pk[WEAVER_INDCPA_PUBLICKEYBYTES],
 *                                      to deterministically generate all
 *                                      randomness
 **************************************************/
-void indcpa_enc(uint8_t c[WEAVER_INDCPA_BYTES],
+int indcpa_enc(uint8_t c[WEAVER_INDCPA_BYTES],
                 const uint8_t m[WEAVER_INDCPA_MSGBYTES],
                 const uint8_t pk[WEAVER_INDCPA_PUBLICKEYBYTES],
                 const uint8_t coins[WEAVER_SYMBYTES])
@@ -348,7 +358,10 @@ void indcpa_enc(uint8_t c[WEAVER_INDCPA_BYTES],
   polyvec_fromcompressed_pk(&pkpv, pk);
   memcpy(seed, pk + WEAVER_PK_POLYVECBYTES, WEAVER_SYMBYTES);
 
-  polyvec_invq(&pkpv, coins, &nonce);
+  if (polyvec_invq(&pkpv, coins, &nonce)) {
+    memset(c, 0, WEAVER_INDCPA_BYTES);
+    return -1;
+  }
   polyvec_ntt(&pkpv);
 #else
   unpack_pk(&pkpv, seed, pk);
@@ -362,10 +375,16 @@ void indcpa_enc(uint8_t c[WEAVER_INDCPA_BYTES],
 
 #ifdef INV_Q_LIFTING
   for(i=0;i<WEAVER_K;i++)
-    poly_getnoise_eta2(sp.vec+i, coins, nonce++);
+    if (poly_getnoise_eta2(sp.vec+i, coins, nonce++)) {
+      memset(c, 0, WEAVER_INDCPA_BYTES);
+      return -1;
+    }
 #else
   for(i=0;i<WEAVER_K;i++)
-    poly_getnoise_eta2(sp.vec+i, coins, nonce++);
+    if (poly_getnoise_eta2(sp.vec+i, coins, nonce++)) {
+      memset(c, 0, WEAVER_INDCPA_BYTES);
+      return -1;
+    }
 #endif
 
   polyvec_ntt(&sp);
@@ -384,6 +403,7 @@ void indcpa_enc(uint8_t c[WEAVER_INDCPA_BYTES],
   poly_reduce(&v);
 
   pack_ciphertext(c, &b, &v);
+  return 0;
 }
 
 /*************************************************
@@ -399,7 +419,7 @@ void indcpa_enc(uint8_t c[WEAVER_INDCPA_BYTES],
 *              - const uint8_t *sk: pointer to input secret key
 *                                   (of length WEAVER_INDCPA_SECRETKEYBYTES)
 **************************************************/
-void indcpa_dec(uint8_t m[WEAVER_INDCPA_MSGBYTES],
+int indcpa_dec(uint8_t m[WEAVER_INDCPA_MSGBYTES],
                 const uint8_t c[WEAVER_INDCPA_BYTES],
                 const uint8_t sk[WEAVER_INDCPA_SECRETKEYBYTES])
 {
@@ -417,4 +437,5 @@ void indcpa_dec(uint8_t m[WEAVER_INDCPA_MSGBYTES],
   poly_reduce(&mp);
 
   poly_tomsg(m, &mp);
+  return 0;
 }

@@ -11,7 +11,7 @@ typedef struct {
 } invq_table_t;
 
 #define polyvec_invq WEAVER_NAMESPACE(_polyvec_invq)
-void polyvec_invq(polyvec *v,
+int polyvec_invq(polyvec *v,
                   const uint8_t seed[WEAVER_SYMBYTES],
                   uint8_t *nonce);
 

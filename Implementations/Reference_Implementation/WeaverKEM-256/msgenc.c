@@ -47,7 +47,7 @@ void poly_tomsg(uint8_t msg[WEAVER_INDCPA_MSGBYTES], const poly *a)
       t  = a->coeffs[8*i+j];
       // map to positive standard representatives
       t += ((int16_t)t >> 15) & WEAVER_Q;
-      t  = (((t << 1) + WEAVER_Q/2)/WEAVER_Q) & 1;
+      t  = (weaver_div_q((t << 1) + WEAVER_Q / 2)) & 1;
       msg[i] |= t << j;
     }
   }
@@ -201,7 +201,7 @@ void poly_tomsg(uint8_t msg[WEAVER_INDCPA_MSGBYTES], const poly *a)
     for(j=0;j<8;j++) {
       int16_t t = w_bar[8*i+j];
       t += ((int16_t)t >> 15) & WEAVER_Q;  // map to positive
-      t = ((((uint32_t)t << 1) + WEAVER_Q/2) / WEAVER_Q) & 1;
+      t = (weaver_div_q(((uint32_t)t << 1) + WEAVER_Q / 2)) & 1;
       mu_tilde[i] |= t << (7 - j); 
       //mu_tilde[i] |= t << j;
     }
@@ -251,7 +251,7 @@ void poly_compress(uint8_t r[WEAVER_POLYCOMPRESSEDBYTES], const poly *a)
             // map to positive standard representatives
             u = a->coeffs[8 * i + j];
             u += (u >> 15) & WEAVER_Q;
-            t[j] = ((((uint32_t)u << 5) + WEAVER_Q / 2) / WEAVER_Q) & 31;
+            t[j] = (weaver_div_q(((uint32_t)u << 5) + WEAVER_Q / 2)) & 31;
         }
 
         r[0] = (t[0] >> 0) | (t[1] << 5);
@@ -267,7 +267,7 @@ void poly_compress(uint8_t r[WEAVER_POLYCOMPRESSEDBYTES], const poly *a)
             // map to positive standard representatives
             u = a->coeffs[4 * i + j];
             u += (u >> 15) & WEAVER_Q;
-            t[j] = ((((uint32_t)u << 6) + WEAVER_Q / 2) / WEAVER_Q) & 63;
+            t[j] = (weaver_div_q(((uint32_t)u << 6) + WEAVER_Q / 2)) & 63;
         }
         r[0] = (t[0] >> 0) | (t[1] << 6);
         r[1] = (t[1] >> 2) | (t[2] << 4);
@@ -278,14 +278,14 @@ void poly_compress(uint8_t r[WEAVER_POLYCOMPRESSEDBYTES], const poly *a)
     for (i = 0; i < WEAVER_N; i++) {
         u = a->coeffs[i];
         u += (u >> 15) & WEAVER_Q;
-        *r++ = ((((uint32_t)u << 8) + WEAVER_Q / 2) / WEAVER_Q) & 0xff;
+        *r++ = (weaver_div_q(((uint32_t)u << 8) + WEAVER_Q / 2)) & 0xff;
     }
 #elif (WEAVER_DV == 9)
     for (i = 0; i < WEAVER_N / 8; i++) {
         for (j = 0; j < 8; j++) {
             u = a->coeffs[8 * i + j];
             u += (u >> 15) & WEAVER_Q;
-            t[j] = ((((uint32_t)u << 9) + WEAVER_Q / 2) / WEAVER_Q) & 0x1ff;
+            t[j] = (weaver_div_q(((uint32_t)u << 9) + WEAVER_Q / 2)) & 0x1ff;
         }
 
         r[0] = (uint8_t)(t[0] >> 0);

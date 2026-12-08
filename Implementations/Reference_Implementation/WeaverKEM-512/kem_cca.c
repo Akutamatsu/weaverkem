@@ -50,9 +50,14 @@ int crypto_kem_keypair_derand(uint8_t *pk,
                               uint8_t *sk,
                               const uint8_t *coins)
 {
-  indcpa_keypair_derand(pk, sk, coins);
+  if (indcpa_keypair_derand(pk, sk, coins))
+    return -1;
   memcpy(sk + WEAVER_INDCPA_SECRETKEYBYTES, pk, WEAVER_PUBLICKEYBYTES);
-  hash_h(sk + WEAVER_SK_HPK_OFFSET, pk, WEAVER_PUBLICKEYBYTES);
+  if (hash_h(sk + WEAVER_SK_HPK_OFFSET, pk, WEAVER_PUBLICKEYBYTES)) {
+    memset(pk, 0, WEAVER_PUBLICKEYBYTES);
+    memset(sk, 0, WEAVER_SECRETKEYBYTES);
+    return -1;
+  }
   /* Value z for pseudo-random output on reject */
   memcpy(sk + WEAVER_SK_Z_OFFSET, coins + WEAVER_SYMBYTES, WEAVER_SYMBYTES);
   return 0;
@@ -77,8 +82,7 @@ int crypto_kem_keypair(uint8_t *pk,
 {
   uint8_t coins[2*WEAVER_SYMBYTES];
   randombytes(coins, 2*WEAVER_SYMBYTES);
-  crypto_kem_keypair_derand(pk, sk, coins);
-  return 0;
+  return crypto_kem_keypair_derand(pk, sk, coins);
 }
 
 /*************************************************
@@ -109,11 +113,13 @@ int crypto_kem_enc_derand(uint8_t *ct,
   kem_enc_derand_fill_msg(buf, coins);
 
   /* Multitarget countermeasure for coins + contributory KEM */
-  hash_h(buf + WEAVER_INDCPA_MSGBYTES, pk, WEAVER_PUBLICKEYBYTES);
-  hash_g(kr, buf, sizeof(buf));
-
-  /* encryption coins are in kr + WEAVER_SSBYTES */
-  indcpa_enc(ct, buf, pk, kr + WEAVER_SSBYTES);
+  if (hash_h(buf + WEAVER_INDCPA_MSGBYTES, pk, WEAVER_PUBLICKEYBYTES) ||
+      hash_g(kr, buf, sizeof(buf)) ||
+      indcpa_enc(ct, buf, pk, kr + WEAVER_SSBYTES)) {
+    memset(ct, 0, WEAVER_CIPHERTEXTBYTES);
+    memset(ss, 0, WEAVER_SSBYTES);
+    return -1;
+  }
 
   memcpy(ss, kr, WEAVER_SSBYTES);
   return 0;
@@ -176,15 +182,19 @@ int crypto_kem_dec(uint8_t *ss,
 
   /* Multitarget countermeasure for coins + contributory KEM */
   memcpy(buf + WEAVER_INDCPA_MSGBYTES, sk + WEAVER_SK_HPK_OFFSET, WEAVER_HBYTES);
-  hash_g(kr, buf, sizeof(buf));
-
-  /* encryption coins are in kr + WEAVER_SSBYTES */
-  indcpa_enc(cmp, buf, pk, kr + WEAVER_SSBYTES);
+  if (hash_g(kr, buf, sizeof(buf)) ||
+      indcpa_enc(cmp, buf, pk, kr + WEAVER_SSBYTES)) {
+    memset(ss, 0, WEAVER_SSBYTES);
+    return -1;
+  }
 
   fail = verify(ct, cmp, WEAVER_CIPHERTEXTBYTES);
 
   /* Compute rejection key */
-  rkprf(ss, sk + WEAVER_SK_Z_OFFSET, ct);
+  if (rkprf(ss, sk + WEAVER_SK_Z_OFFSET, ct)) {
+    memset(ss, 0, WEAVER_SSBYTES);
+    return -1;
+  }
 
   /* Copy true key to return buffer if fail is false */
   cmov(ss, kr, WEAVER_SSBYTES, !fail);

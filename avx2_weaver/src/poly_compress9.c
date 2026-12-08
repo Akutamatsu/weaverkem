@@ -10,7 +10,7 @@ uint16_t poly_compress9_coeff_scalar(int16_t a)
 
   u += ((int16_t)u >> 15) & WEAVER_Q;
   w = (uint16_t)u;
-  return (uint16_t)((((w << 9) + WEAVER_Q / 2) / WEAVER_Q) & 0x1ff);
+  return (uint16_t)((weaver_div_q((w << 9) + WEAVER_Q / 2)) & 0x1ff);
 }
 
 void poly_compress9_pack8(uint8_t r[9], const uint16_t t[8])

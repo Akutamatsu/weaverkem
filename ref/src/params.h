@@ -1,6 +1,8 @@
 #ifndef PARAMS_H
 #define PARAMS_H
 
+#include <stdint.h>
+
 #ifndef WEAVER_MODE
 #define WEAVER_MODE 5  /* 1: 512, 3: 1024, 5: 2048 */
 #endif
@@ -106,5 +108,18 @@
 #define WEAVER_SECRETKEYBYTES  (WEAVER_SK_Z_OFFSET + WEAVER_SYMBYTES)
 #define WEAVER_CIPHERTEXTBYTES  WEAVER_INDCPA_BYTES
 
+
+
+/* floor(num / WEAVER_Q) for every numerator compression can produce. */
+static inline uint32_t weaver_div_q(uint32_t num)
+{
+#if WEAVER_Q == 3329
+  return (uint32_t)(((uint64_t)num * 2580335u) >> 33);
+#elif WEAVER_Q == 7681
+  return (uint32_t)(((uint64_t)num * 2236671u) >> 34);
+#else
+  return num / (uint32_t)WEAVER_Q;
+#endif
+}
 
 #endif

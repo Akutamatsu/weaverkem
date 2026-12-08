@@ -95,7 +95,7 @@ static __attribute__((noinline)) __m128i compress7681_quant4_d9(__m128i f4)
 
 static void poly_compress_pack4x10(uint8_t r[5], __m128i t)
 {
-  uint16_t v[4];
+  uint16_t v[8];
   _mm_storeu_si128((__m128i *)v, _mm_and_si128(t, _mm_set1_epi16(1023)));
   r[0] = (uint8_t)(v[0] >> 0);
   r[1] = (uint8_t)((v[0] >> 8) | (v[1] << 2));

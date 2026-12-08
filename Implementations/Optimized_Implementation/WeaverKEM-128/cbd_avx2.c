@@ -109,7 +109,15 @@ static void cbd3_avx(poly *r, const uint8_t buf[3 * WEAVER_N / 4])
                                             -1, 11, 10, 9, -1, 8, 7, 6, -1, 5, 4, 3, -1, 2, 1, 0);
 
   for(i = 0; i < WEAVER_N / 32; i++) {
-    f0 = _mm256_loadu_si256((__m256i *)&buf[24 * i]);
+    /* 32-byte load covers 24 consumed bytes. The last step would read 8
+     * bytes past a 3*N/4 buffer; those bytes are discarded by the permute. */
+    if (i + 1 == WEAVER_N / 32) {
+      uint8_t tail[32] = {0};
+      memcpy(tail, &buf[24 * i], 24);
+      f0 = _mm256_loadu_si256((__m256i *)tail);
+    } else {
+      f0 = _mm256_loadu_si256((__m256i *)&buf[24 * i]);
+    }
     f0 = _mm256_permute4x64_epi64(f0, 0x94);
     f0 = _mm256_shuffle_epi8(f0, shufbidx);
 

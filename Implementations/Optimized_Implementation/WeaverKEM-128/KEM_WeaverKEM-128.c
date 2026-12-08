@@ -80,8 +80,9 @@ int kem_enc(
     unsigned char *ct, unsigned long long *ct_len_bytes)
 {
     uint8_t coins[WEAVER_INDCPA_MSGBYTES]; /* coins --> used as encrypted m for PKE */
-    (void)pk_len_bytes;
     int ret = 0;
+    if (pk_len_bytes != (unsigned long long)WEAVER_PUBLICKEYBYTES)
+        return -1;
     randombytes(coins, WEAVER_INDCPA_MSGBYTES);
     ret = crypto_kem_enc_derand(ct, ss, pk, coins);
     if (ret != 0)
@@ -96,8 +97,11 @@ int kem_dec(
     unsigned char *ct, unsigned long long ct_len_bytes,
     unsigned char *ss, unsigned long long *ss_len_bytes)
 {
-    (void)sk_len_bytes;
-    (void)ct_len_bytes;
+    if (sk_len_bytes != (unsigned long long)WEAVER_SECRETKEYBYTES ||
+        ct_len_bytes != (unsigned long long)WEAVER_CIPHERTEXTBYTES) {
+        memset(ss, 0, WEAVER_SSBYTES);
+        return -1;
+    }
     int ret = crypto_kem_dec(ss, ct, sk);
     if (ret != 0)
         return -1;

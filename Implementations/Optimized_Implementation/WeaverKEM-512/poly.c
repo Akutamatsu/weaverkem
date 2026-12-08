@@ -115,18 +115,26 @@ void poly_frombytes(poly *r, const uint8_t a[WEAVER_POLYBYTES])
 *                                     (of length WEAVER_SYMBYTES bytes)
 *              - uint8_t nonce:       one-byte input nonce
 **************************************************/
-void poly_getnoise_eta1(poly *r, const uint8_t seed[WEAVER_SYMBYTES], uint8_t nonce)
+int poly_getnoise_eta1(poly *r, const uint8_t seed[WEAVER_SYMBYTES], uint8_t nonce)
 {
   uint8_t buf[WEAVER_ETA1*WEAVER_N/4];
-  prf(buf, sizeof(buf), seed, nonce);
+  if (prf(buf, sizeof(buf), seed, nonce)) {
+    memset(r, 0, sizeof(*r));
+    return -1;
+  }
   cbd_eta1(r, buf);
+  return 0;
 }
 
-void poly_getnoise_eta2(poly *r, const uint8_t seed[WEAVER_SYMBYTES], uint8_t nonce)
+int poly_getnoise_eta2(poly *r, const uint8_t seed[WEAVER_SYMBYTES], uint8_t nonce)
 {
   uint8_t buf[WEAVER_ETA2*WEAVER_N/4];
-  prf(buf, sizeof(buf), seed, nonce);
+  if (prf(buf, sizeof(buf), seed, nonce)) {
+    memset(r, 0, sizeof(*r));
+    return -1;
+  }
   cbd_eta2(r, buf);
+  return 0;
 }
 
 

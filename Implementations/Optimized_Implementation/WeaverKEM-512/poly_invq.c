@@ -71,37 +71,48 @@ static unsigned int rej_uniform(int16_t *r,
         pos += 3;
 
         for(j = 0; j < 8; j++) {
+            unsigned int c;
+            int16_t bidx, lifted;
+            uint32_t acc;
             if(ctr >= len)
                 break;
-            if(t[j] < BUCKET_SZ[r[ctr]]) {
-                unsigned int c = ctr;
-                int16_t bidx = r[c];
-                r[c] = (int16_t)(BUCKET_LO[bidx] + t[j]);
-                ctr = c + 1;
-            }
+            c = ctr;
+            bidx = r[c];
+            /* t[j] < BUCKET_SZ[bidx], without a secret-dependent branch. */
+            acc = 0u - (uint32_t)(((uint32_t)t[j] - (uint32_t)BUCKET_SZ[bidx]) >> 31);
+            lifted = (int16_t)(BUCKET_LO[bidx] + t[j]);
+            r[c] = (int16_t)((lifted & (int16_t)acc) | (bidx & (int16_t)~acc));
+            ctr = c + (acc & 1u);
         }
     }
 
     return ctr;
 }
 
-void polyvec_invq(polyvec *v,
-                  const uint8_t seed[WEAVER_SYMBYTES],
-                  uint8_t *nonce)
+int polyvec_invq(polyvec *v,
+                 const uint8_t seed[WEAVER_SYMBYTES],
+                 uint8_t *nonce)
 {
     unsigned int ctr, i;
     unsigned int buflen;
     uint8_t buf[GEN_INVQ_RAND_BYTES];
 
     for(i = 0; i < WEAVER_K; i++) {
-        prf(buf, GEN_INVQ_RAND_BYTES, seed, (*nonce)++);
+        if (prf(buf, GEN_INVQ_RAND_BYTES, seed, (*nonce)++)) {
+            memset(v, 0, sizeof(*v));
+            return -1;
+        }
         buflen = GEN_INVQ_RAND_BYTES;
         ctr = rej_uniform(v->vec[i].coeffs, WEAVER_N, buf, buflen);
 
         while(ctr < WEAVER_N) {
-            prf(buf, GEN_INVQ_RAND_BYTES, seed, (*nonce)++);
+            if (prf(buf, GEN_INVQ_RAND_BYTES, seed, (*nonce)++)) {
+                memset(v, 0, sizeof(*v));
+                return -1;
+            }
             buflen = GEN_INVQ_RAND_BYTES;
             ctr += rej_uniform(v->vec[i].coeffs + ctr, WEAVER_N - ctr, buf, buflen);
         }
     }
+    return 0;
 }

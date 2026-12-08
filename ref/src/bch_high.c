@@ -205,7 +205,11 @@ static int compute_error_locator_polynomial(const unsigned int *syn, struct gf_p
             mask_pelp=(pelp.c[j]? 0xffff:0x0);
             l = mod_s(tmp+a_log( pelp.c[j]));
             tmp_c=a_pow_tab[l];
-            elp->c[j+k] ^= (tmp_c&mask_d&mask_pelp&mask_deg);
+            {
+                int idx = (int)j + k;
+                if (idx >= 0 && (unsigned)idx <= 2u * t)
+                    elp->c[idx] ^= (tmp_c&mask_d&mask_pelp&mask_deg);
+            }
         }
         // compute l[i+1] = max(l[i]->c[l[p]+2*(i-p]) 
         tmp = pelp.deg+(k&mask_d);
@@ -306,7 +310,7 @@ int decode_bch_high(uint8_t *data, unsigned int len, const uint8_t *recv_ecc)
     uint8_t ecc_buf[BCH_ECC_BYTES];
     struct gf_poly elp;
     unsigned int syn[2*BCH_T+1];
-    unsigned int errloc[BCH_T];
+    unsigned int errloc[BCH_T + 1];
 
     // sanity check: make sure data length can be handled
     if (8 * len > (bch.n - bch.ecc_bits))
@@ -425,7 +429,7 @@ int decode_bch_high_nibbles(uint8_t *data, unsigned int nibbles, const uint8_t *
     uint8_t ecc_buf[BCH_ECC_BYTES];
     struct gf_poly elp;
     unsigned int syn[2*BCH_T+1];
-    unsigned int errloc[BCH_T];
+    unsigned int errloc[BCH_T + 1];
 
     // 核心修正：容量检查公式变为 4 * nibbles
     if (4*nibbles > (bch.n-bch.ecc_bits))

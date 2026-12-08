@@ -22,72 +22,92 @@ void weaver_iccs_xof_absorb(xof_state *state,
   state->pos = 0;
 }
 
-static void iccs_xof_squeeze(uint8_t *out, size_t outlen, xof_state *state)
+static int iccs_xof_squeeze(uint8_t *out, size_t outlen, xof_state *state)
 {
   uint8_t buf[ICCS_XOF_MAX_BYTES];
+  int rc;
 
   if(state->pos + outlen > ICCS_XOF_MAX_BYTES)
     outlen = ICCS_XOF_MAX_BYTES - state->pos;
 
-  pseudoXOF((unsigned long long)(state->pos + outlen) * 8,
-            state->msg,
-            (unsigned long long)state->msg_len * 8,
-            buf);
+  rc = pseudoXOF((unsigned long long)(state->pos + outlen) * 8,
+                 state->msg,
+                 (unsigned long long)state->msg_len * 8,
+                 buf);
+  if(rc != 0) {
+    memset(out, 0, outlen);
+    return rc;
+  }
   memcpy(out, buf + state->pos, outlen);
   state->pos += outlen;
+  return 0;
 }
 
 void weaver_iccs_xof_squeezeblocks(uint8_t *out, size_t nblocks, xof_state *state)
 {
-  iccs_xof_squeeze(out, nblocks * XOF_BLOCKBYTES, state);
+  (void)iccs_xof_squeeze(out, nblocks * XOF_BLOCKBYTES, state);
 }
 
-void weaver_iccs_hash_h(uint8_t *out, const uint8_t *in, size_t inlen)
+static int iccs_xof_bytes(uint8_t *out, size_t outlen, const uint8_t *in, size_t inlen)
 {
+  int rc = pseudoXOF((unsigned long long)outlen * 8, in, (unsigned long long)inlen * 8, out);
+  if(rc != 0) {
+    memset(out, 0, outlen);
+    return rc;
+  }
+  return 0;
+}
+
+int weaver_iccs_hash_h(uint8_t *out, const uint8_t *in, size_t inlen)
+{
+  int rc;
 #if WEAVER_HBYTES == 32
-  sm3hash(256, in, (unsigned long long)inlen * 8, out);
+  rc = sm3hash(256, in, (unsigned long long)inlen * 8, out);
 #elif WEAVER_HBYTES == 64
-  pseudohash(512, in, (unsigned long long)inlen * 8, out);
+  rc = pseudohash(512, in, (unsigned long long)inlen * 8, out);
 #elif WEAVER_HBYTES == 128
-  pseudohash(1024, in, (unsigned long long)inlen * 8, out);
+  rc = pseudohash(1024, in, (unsigned long long)inlen * 8, out);
 #else
 #error "Unsupported WEAVER_HBYTES"
 #endif
+  if(rc != 0)
+    memset(out, 0, WEAVER_HBYTES);
+  return rc;
 }
 
-void weaver_iccs_hash_g(uint8_t *out, const uint8_t *in, size_t inlen)
+int weaver_iccs_hash_g(uint8_t *out, const uint8_t *in, size_t inlen)
 {
-  pseudoXOF((unsigned long long)WEAVER_GBYTES * 8, in, (unsigned long long)inlen * 8, out);
+  return iccs_xof_bytes(out, WEAVER_GBYTES, in, inlen);
 }
 
-void weaver_iccs_expand_keypair_seeds(uint8_t *out, const uint8_t *in, size_t inlen)
+int weaver_iccs_expand_keypair_seeds(uint8_t *out, const uint8_t *in, size_t inlen)
 {
-  pseudoXOF((unsigned long long)(2 * WEAVER_SYMBYTES) * 8, in, (unsigned long long)inlen * 8, out);
+  return iccs_xof_bytes(out, 2 * WEAVER_SYMBYTES, in, inlen);
 }
 
-void weaver_iccs_hash_kr(uint8_t *out, size_t outlen, const uint8_t *in, size_t inlen)
+int weaver_iccs_hash_kr(uint8_t *out, size_t outlen, const uint8_t *in, size_t inlen)
 {
-  pseudoXOF((unsigned long long)outlen * 8, in, (unsigned long long)inlen * 8, out);
+  return iccs_xof_bytes(out, outlen, in, inlen);
 }
 
-void weaver_iccs_prf(uint8_t *out, size_t outlen, const uint8_t key[WEAVER_SYMBYTES], uint8_t nonce)
+int weaver_iccs_prf(uint8_t *out, size_t outlen, const uint8_t key[WEAVER_SYMBYTES], uint8_t nonce)
 {
   uint8_t extkey[WEAVER_SYMBYTES + 1];
 
   memcpy(extkey, key, WEAVER_SYMBYTES);
   extkey[WEAVER_SYMBYTES] = nonce;
-  pseudoXOF((unsigned long long)outlen * 8, extkey, (unsigned long long)sizeof(extkey) * 8, out);
+  return iccs_xof_bytes(out, outlen, extkey, sizeof(extkey));
 }
 
-void weaver_iccs_rkprf(uint8_t out[WEAVER_SSBYTES],
-                       const uint8_t key[WEAVER_SYMBYTES],
-                       const uint8_t input[WEAVER_CIPHERTEXTBYTES])
+int weaver_iccs_rkprf(uint8_t out[WEAVER_SSBYTES],
+                      const uint8_t key[WEAVER_SYMBYTES],
+                      const uint8_t input[WEAVER_CIPHERTEXTBYTES])
 {
   uint8_t buf[WEAVER_SYMBYTES + WEAVER_CIPHERTEXTBYTES];
 
   memcpy(buf, key, WEAVER_SYMBYTES);
   memcpy(buf + WEAVER_SYMBYTES, input, WEAVER_CIPHERTEXTBYTES);
-  pseudoXOF((unsigned long long)WEAVER_SSBYTES * 8, buf, (unsigned long long)sizeof(buf) * 8, out);
+  return iccs_xof_bytes(out, WEAVER_SSBYTES, buf, sizeof(buf));
 }
 
 void weaver_iccs_xof_absorb_wrap(xof_state *state,

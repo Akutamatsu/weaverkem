@@ -5,7 +5,7 @@
 #include "symmetric.h"
 #include "fips202.h"
 
-void weaver_hash_h(uint8_t out[WEAVER_HBYTES], const uint8_t *in, size_t inlen)
+int weaver_hash_h(uint8_t out[WEAVER_HBYTES], const uint8_t *in, size_t inlen)
 {
 #if WEAVER_HBYTES == 32
   sha3_256(out, in, inlen);
@@ -16,16 +16,19 @@ void weaver_hash_h(uint8_t out[WEAVER_HBYTES], const uint8_t *in, size_t inlen)
 #else
 #error "Unsupported WEAVER_HBYTES"
 #endif
+  return 0;
 }
 
-void weaver_hash_g(uint8_t out[WEAVER_GBYTES], const uint8_t *in, size_t inlen)
+int weaver_hash_g(uint8_t out[WEAVER_GBYTES], const uint8_t *in, size_t inlen)
 {
   shake256(out, WEAVER_GBYTES, in, inlen);
+  return 0;
 }
 
-void weaver_expand_keypair_seeds(uint8_t out[2 * WEAVER_SYMBYTES], const uint8_t *in, size_t inlen)
+int weaver_expand_keypair_seeds(uint8_t out[2 * WEAVER_SYMBYTES], const uint8_t *in, size_t inlen)
 {
   shake256(out, 2 * WEAVER_SYMBYTES, in, inlen);
+  return 0;
 }
 
 /*************************************************
@@ -67,7 +70,7 @@ void weaver_shake128_absorb(keccak_state *state,
 *              - const uint8_t *key: pointer to the key (of length WEAVER_SYMBYTES)
 *              - uint8_t nonce: single-byte nonce (public PRF input)
 **************************************************/
-void weaver_shake256_prf(uint8_t *out, size_t outlen, const uint8_t key[WEAVER_SYMBYTES], uint8_t nonce)
+int weaver_shake256_prf(uint8_t *out, size_t outlen, const uint8_t key[WEAVER_SYMBYTES], uint8_t nonce)
 {
   uint8_t extkey[WEAVER_SYMBYTES+1];
 
@@ -75,6 +78,7 @@ void weaver_shake256_prf(uint8_t *out, size_t outlen, const uint8_t key[WEAVER_S
   extkey[WEAVER_SYMBYTES] = nonce;
 
   shake256(out, outlen, extkey, sizeof(extkey));
+  return 0;
 }
 
 /*************************************************
@@ -82,7 +86,7 @@ void weaver_shake256_prf(uint8_t *out, size_t outlen, const uint8_t key[WEAVER_S
 *
 * Description: Usage of SHAKE256 as rejection-key PRF.
 **************************************************/
-void weaver_shake256_rkprf(uint8_t out[WEAVER_SSBYTES], const uint8_t key[WEAVER_SYMBYTES], const uint8_t input[WEAVER_CIPHERTEXTBYTES])
+int weaver_shake256_rkprf(uint8_t out[WEAVER_SSBYTES], const uint8_t key[WEAVER_SYMBYTES], const uint8_t input[WEAVER_CIPHERTEXTBYTES])
 {
   keccak_state s;
 
@@ -91,4 +95,5 @@ void weaver_shake256_rkprf(uint8_t out[WEAVER_SSBYTES], const uint8_t key[WEAVER
   shake256_absorb(&s, input, WEAVER_CIPHERTEXTBYTES);
   shake256_finalize(&s);
   shake256_squeeze(out, WEAVER_SSBYTES, &s);
+  return 0;
 }
